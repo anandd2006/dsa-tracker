@@ -626,7 +626,12 @@ $("#reset").onclick=e=>{
 document.querySelectorAll("#src button").forEach(b=>b.classList.toggle("on",b.dataset.s===src));
 try{if(localStorage.getItem("dsa-view")==="list")setView(false)}catch(e){}
 render();
-addEventListener("storage",()=>location.reload());
+// another tab saved: re-read and redraw, never reload or write (that loops)
+addEventListener("storage",()=>{
+  const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+  st=get("dsa-solved",{});meta=get("dsa-meta",{});goal=get("dsa-goal",3);base=get("dsa-streak",null);
+  render();
+});
 const press=()=>document.querySelectorAll("#seg button,#src button").forEach(b=>b.setAttribute("aria-pressed",b.classList.contains("on")));
 press();document.querySelector("header").addEventListener("click",press);
 </script>
