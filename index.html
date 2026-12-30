@@ -110,6 +110,8 @@ header{position:static}
 #start{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;overflow:auto;padding:16px;text-align:center}
 #start .panel{margin:auto;max-width:360px;padding:22px;display:flex;flex-direction:column;gap:8px}
 #start small{color:var(--mute);margin-bottom:6px}#start #sgo{background:var(--acc);color:var(--card)}#start button:disabled{opacity:.5}
+.gh{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);font-size:14px}
+.gh i{width:20px;height:20px;background:currentColor;--icon:url("https://cdn.jsdelivr.net/npm/@primer/octicons@19.8.0/build/svg/mark-github-16.svg");-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
 </style>
 </head>
 <body class="tv">
@@ -117,7 +119,7 @@ header{position:static}
 <h2 id="stitle">Welcome to DSA Tracker 👋</h2><p>NeetCode 150 and Striver questions in one place.</p>
 <button id="sgo" disabled>Sign in with Google</button><small>Saves your progress across devices.</small>
 <button id="guest">View questions without signing in</button><small>Anything you mark stays only in this browser.</small>
-<p id="smsg" role="alert"></p></div></div>
+<p id="smsg" role="alert"></p><a class="gh" href="https://github.com/anandd2006/dsa-tracker" target="_blank" rel="noopener"><i aria-hidden="true"></i>Star this project on GitHub</a></div></div>
 <header><div class="wrap">
 <h1>DSA Tracker: NeetCode 150 + Striver</h1>
 <div class="stat"><span id="cnt" role="status"></span><span id="pct"></span></div>
@@ -139,6 +141,7 @@ header{position:static}
 <div id="tree"></div>
 <main id="main"></main>
 <button id="reset">Reset progress</button>
+<p style="text-align:center"><a class="gh" href="https://github.com/anandd2006/dsa-tracker" target="_blank" rel="noopener"><i aria-hidden="true"></i>Star this project on GitHub</a></p>
 <script>
 const D=[
 ["Arrays & hashing",`NContains Duplicate
