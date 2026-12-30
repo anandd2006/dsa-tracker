@@ -97,13 +97,38 @@ header{position:static}
 .row{scroll-margin-top:12px}
 #num{width:90px;padding:6px 10px;border:3px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
 #num[hidden]{display:none}
+.panel{border:3px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);padding:10px;margin-bottom:10px}
+.panel[hidden],#start[hidden]{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px}.stats b{display:block;font-size:20px}.stats small{color:var(--mute)}
+#aim{width:100%;height:12px;margin-top:8px;accent-color:var(--ok)}#msg{margin:2px 0 8px;font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts button,#start button{min-width:34px;padding:6px 10px;border:3px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+#calbox{border:0;box-shadow:none;margin:8px 0 0;background:none}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:320px;margin:6px auto;text-align:center;font-size:12px}
+#cal em{font-style:normal;color:var(--mute)}#cal span{padding:4px 0;border-radius:6px;background:var(--line)}
+#cal .some{background:var(--s);color:var(--st)}#cal .full{background:var(--ok);color:var(--card)}#cal .now{outline:3px solid var(--acc)}
+#start{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;overflow:auto;padding:16px;text-align:center}
+#start .panel{margin:auto;max-width:360px;padding:22px;display:flex;flex-direction:column;gap:8px}
+#start small{color:var(--mute);margin-bottom:6px}#start #sgo{background:var(--acc);color:var(--card)}#start button:disabled{opacity:.5}
 </style>
 </head>
 <body class="tv">
+<div id="start" role="dialog" aria-modal="true" aria-labelledby="stitle" hidden><div class="panel">
+<h2 id="stitle">Welcome to DSA Tracker 👋</h2><p>NeetCode 150 and Striver questions in one place.</p>
+<button id="sgo" disabled>Sign in with Google</button><small>Saves your progress across devices.</small>
+<button id="guest">View questions without signing in</button><small>Anything you mark stays only in this browser.</small>
+<p id="smsg" role="alert"></p></div></div>
 <header><div class="wrap">
 <h1>DSA Tracker: NeetCode 150 + Striver</h1>
 <div class="stat"><span id="cnt" role="status"></span><span id="pct"></span></div>
-<div class="tools" style="margin-bottom:8px"><button id="auth" hidden>Sign in with Google</button><button id="goal" title="Change daily goal"></button><button id="edit">Edit streak</button><input type="number" id="num" min="0" max="9999" placeholder="Days" aria-label="Streak in days, press Enter to save" hidden></div>
+<div id="warn" class="panel" hidden></div>
+<section id="dash" class="panel">
+<div class="stats"><div><b id="streak"></b><small>day streak</small></div><div><b id="today"></b><small>today’s aim</small></div><div><b id="month"></b><small>solved this month</small></div><div><b id="best"></b><small>best streak</small></div></div>
+<progress id="aim" aria-label="Today’s aim"></progress><p id="msg"></p>
+<div class="acts">Daily aim <button id="less" aria-label="Lower daily aim">−</button><b id="goal"></b><button id="more" aria-label="Raise daily aim">+</button>
+<button id="edit">Edit streak</button><input type="number" id="num" min="0" max="9999" placeholder="Days, then Enter" aria-label="Streak in days, press Enter to save" hidden><button id="auth" hidden>Sign in with Google</button></div>
+<details id="calbox"><summary id="mname"></summary><div id="cal"></div></details>
+</section>
 <div class="seg" style="margin-bottom:8px"><button id="view">Show list</button></div>
 <div class="tools">
 <button id="next">Next unsolved</button>
@@ -453,17 +478,33 @@ let base=null,src="";try{base=JSON.parse(localStorage.getItem("dsa-streak"));src
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 // old entries are 1 (solved, no date), so only timestamps count towards streaks
 function drawStreak(){
-  const days=Object.values(st).filter(v=>v>1).map(v=>new Date(v).toDateString());
-  const set=new Set(days),d=new Date(),today=days.filter(x=>x===d.toDateString()).length;
+  const now=new Date(),per={};
+  Object.values(st).filter(v=>v>1).forEach(v=>{const k=new Date(v).toDateString();per[k]=(per[k]||0)+1});
+  const d=new Date(),today=per[d.toDateString()]||0;
   if(!today&&base?.day!==d.toDateString())d.setDate(d.getDate()-1);
   let n=0;
   for(;;){
-    const s=d.toDateString();
-    if(base&&base.day===s){n+=base.n;break}
-    if(!set.has(s))break;
+    const k=d.toDateString();
+    if(base&&base.day===k){n+=base.n;break}
+    if(!per[k])break;
     n++;d.setDate(d.getDate()-1);
   }
-  $("#goal").textContent="🔥 "+n+"-day streak, "+today+"/"+goal+" today"+(today>=goal?" 🎉":"");
+  let best=n,run=0,prev=0;
+  Object.keys(per).map(k=>new Date(k)).sort((x,y)=>x-y).forEach(x=>{
+    run=prev&&Math.round((x-prev)/864e5)===1?run+1:1;prev=x;best=Math.max(best,run);
+  });
+  const y=now.getFullYear(),m=now.getMonth(),len=new Date(y,m+1,0).getDate();
+  let total=0,active=0,cells="SMTWTFS".split("").map(c=>"<em>"+c+"</em>").join("")+"<i></i>".repeat(new Date(y,m,1).getDay());
+  for(let i=1;i<=len;i++){
+    const c=per[new Date(y,m,i).toDateString()]||0;total+=c;if(c)active++;
+    cells+='<span class="'+(c>=goal?"full":c?"some":"")+(i===now.getDate()?" now":"")+'" title="'+c+' solved">'+i+'</span>';
+  }
+  $("#streak").textContent="🔥 "+n;$("#today").textContent=today+" / "+goal;
+  $("#month").textContent=total;$("#best").textContent=best;$("#goal").textContent=goal;
+  $("#aim").max=goal;$("#aim").value=Math.min(today,goal);
+  $("#msg").textContent=today>=goal?"Aim reached. Nice work! 🎉":(goal-today)+" more to reach today’s aim.";
+  $("#mname").textContent=now.toLocaleString("en",{month:"long"})+" calendar: "+active+" active days";
+  $("#cal").innerHTML=cells;
 }
 let filter="all",query="",armed=false;
 const inSrc=q=>!src||q.b===src||q.b==="B";
@@ -567,7 +608,8 @@ $("#next").onclick=()=>{
   }
   $("#cnt").textContent="Everything here is solved 🎉";
 };
-$("#goal").onclick=()=>{goal=goal%5+1;saveMeta();drawStreak()};
+const aimBy=x=>{goal=Math.min(20,Math.max(1,goal+x));saveMeta();drawStreak()};
+$("#less").onclick=()=>aimBy(-1);$("#more").onclick=()=>aimBy(1);
 $("#edit").onclick=()=>{const i=$("#num");i.hidden=!i.hidden;i.value="";if(!i.hidden)i.focus()};
 $("#num").onkeydown=e=>{if(e.key==="Escape")e.target.hidden=true;if(e.key==="Enter")e.target.blur()};
 $("#num").onchange=e=>{const n=Math.floor(+e.target.value);if(e.target.value!==""&&n>=0&&n<=9999){base={n,day:new Date().toDateString()};put("dsa-streak",JSON.stringify(base));drawStreak();window.sync?.()}e.target.hidden=true};
@@ -589,15 +631,27 @@ press();document.querySelector("header").addEventListener("click",press);
 // Paste your firebaseConfig from the Firebase console here.
 const firebaseConfig={apiKey:"AIzaSyAQG1TZDwFvvlmhhI2vYTnY9t9yOwLXqes",authDomain:"neetcodeplusstriver.firebaseapp.com",projectId:"neetcodeplusstriver",appId:"1:424626502667:web:cc64cf57a66a542e7adb0e"};
 
+const blocked=()=>typeof window.open!=="function";
+const tell=t=>{$("#smsg").textContent=t;$("#warn").textContent=t;$("#warn").hidden=!t};
+const BLOCK="Your ad blocker is stopping Google sign-in. Pause it for this site, then reload the page.";
+const start=on=>{$("#start").hidden=!on;document.querySelectorAll("header,#main,#tree,#reset").forEach(e=>e.inert=on)};
+(()=>{
+  let seen=false;try{seen=!!(localStorage.getItem("dsa-owner")||sessionStorage.getItem("dsa-guest"))}catch(e){}
+  start(!seen);
+  $("#guest").onclick=()=>{try{sessionStorage.setItem("dsa-guest","1")}catch(e){}start(false)};
+  $("#sgo").onclick=()=>$("#auth").click();
+  if(blocked())tell(BLOCK);
+})();
+
 (async()=>{
   if(!firebaseConfig.apiKey)return;
   const V="https://www.gstatic.com/firebasejs/12.0.0/firebase-";
   const btn=$("#auth");btn.hidden=false;
   const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-  const note=t=>$("#cnt").textContent=t;
+  const note=t=>{$("#cnt").textContent=t;$("#smsg").textContent=t};
   let A,F;
   try{[{initializeApp:window.fbInit},A,F]=await Promise.all(["app","auth","firestore"].map(n=>import(V+n+".js")))}
-  catch(e){btn.textContent="Sign-in unavailable";btn.disabled=true;return}
+  catch(e){btn.textContent="Sign-in unavailable";btn.disabled=true;tell(blocked()?BLOCK:"Sign-in could not load. Check your connection or pause your ad blocker, then reload.");return}
   const app=window.fbInit(firebaseConfig),auth=A.getAuth(app),db=F.getFirestore(app);
   let ref=null,state="wait",timer=null;
   const push=async()=>{
@@ -622,6 +676,7 @@ const firebaseConfig={apiKey:"AIzaSyAQG1TZDwFvvlmhhI2vYTnY9t9yOwLXqes",authDomai
     ref=null;state="wait";
     btn.textContent=user?"Sign out":"Sign in with Google";
     if(!user)return;
+    start(false);
     const mine=F.doc(db,"users",user.uid),owner=get("dsa-owner");
     try{
       const snap=await F.getDoc(mine);
@@ -643,12 +698,14 @@ const firebaseConfig={apiKey:"AIzaSyAQG1TZDwFvvlmhhI2vYTnY9t9yOwLXqes",authDomai
 
   btn.onclick=async()=>{
     try{
+      if(!auth.currentUser&&blocked())return tell(BLOCK);
       if(!auth.currentUser)return await A.signInWithPopup(auth,new A.GoogleAuthProvider());
       if(get("dsa-dirty"))await push();
       if(get("dsa-dirty"))return note("Not synced yet. Reconnect before signing out.");
       await A.signOut(auth);wipe();
-    }catch(e){note("Sign-in failed: "+(e.code||e.message))}
+    }catch(e){blocked()?tell(BLOCK):note("Sign-in failed: "+(e.code||e.message))}
   };
+  $("#sgo").disabled=false;
 })();
 </script>
 </body>
